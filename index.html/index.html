@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026年 事業進捗モニタリング・ダッシュボード</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #c0392b;
+            --bg-color: #f4f6f8;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --positive: #27ae60;
+            --negative: #e74c3c;
+            --warning: #f39c12;
+        }
+
+        body {
+            font-family: "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            font-size: 1.8rem;
+            margin: 0;
+        }
+
+        /* ユーティリティ */
+        .card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+            border: 1px solid #e1e4e8;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 20px;
+        }
+
+        .flex-col {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 設定エリア */
+        .config-area {
+            background-color: #2c3e50;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            align-items: end;
+        }
+
+        .config-area label {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .config-area input {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px;
+            width: 100%;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .btn-save {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+        }
+
+        .btn-save:hover { background: #a93226; }
+
+        /* KPIパネル */
+        .kpi-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            border-top: 4px solid var(--primary-color);
+        }
+
+        .kpi-label { font-size: 0.85rem; color: #666; font-weight: bold; }
+        .kpi-value { font-size: 1.8rem; font-weight: bold; color: var(--primary-color); margin: 10px 0; font-family: 'Roboto', sans-serif; }
+        .kpi-sub { font-size: 0.85rem; }
+        .status-ok { color: var(--positive); }
+        .status-warn { color: var(--warning); }
+        .status-ng { color: var(--negative); }
+
+        /* 入力テーブル */
+        .data-table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            border-bottom: 2px solid #ddd;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+
+        td input {
+            width: 80px;
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: right;
+        }
+
+        tr:hover { background-color: #f9f9f9; }
+
+        /* KPTエリア */
+        .kpt-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .kpt-box h3 {
+            font-size: 1rem;
+            border-bottom: 2px solid #ddd;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+
+        .kpt-box textarea {
+            width: 100%;
+            height: 120px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+
+        .k-header { border-color: var(--positive) !important; color: var(--positive); }
+        .p-header { border-color: var(--negative) !important; color: var(--negative); }
+        .t-header { border-color: var(--primary-color) !important; color: var(--primary-color); }
+
+        @media (max-width: 800px) {
+            .config-grid, .kpi-panel, .kpt-grid { grid-template-columns: 1fr; }
+            .flex-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>事業進捗モニタリング (2026)</h1>
+            <span style="font-size: 0.9rem; color: #666;">Monthly Performance Review</span>
+        </div>
+        <div>
+            <button onclick="saveData()" class="btn-save">データを保存</button>
+            <button onclick="clearData()" style="background:transparent; border:none; color:#666; cursor:pointer; margin-left:10px; font-size:0.8rem;">リセット</button>
+        </div>
+    </header>
+
+    <!-- 初期設定（事業計画と連動） -->
+    <div class="config-area">
+        <div style="margin-bottom:15px; font-weight:bold; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:5px;">基本設定 (計画値を入力)</div>
+        <div class="config-grid">
+            <div>
+                <label>年間利益目標 (万円)</label>
+                <input type="number" id="target-profit" value="300">
+            </div>
+            <div>
+                <label>事業1 (名称)</label>
+                <input type="text" id="biz1-name" value="紹介CP">
+            </div>
+            <div>
+                <label>事業2 (名称)</label>
+                <input type="text" id="biz2-name" value="SNS運用">
+            </div>
+            <div>
+                <label>事業3 (名称)</label>
+                <input type="text" id="biz3-name" value="物販">
+            </div>
+            <div>
+                <label>事業4 (名称)</label>
+                <input type="text" id="biz4-name" value="コンテンツ">
+            </div>
+        </div>
+    </div>
+
+    <!-- KPIサマリー -->
+    <div class="kpi-panel">
+        <div class="kpi-card">
+            <span class="kpi-label">年間進捗率 (YTD)</span>
+            <div class="kpi-value" id="kpi-progress">0%</div>
+            <div class="kpi-sub">現在月までの想定: <span id="kpi-expected">0%</span></div>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">累計利益 (Total Profit)</span>
+            <div class="kpi-value" id="kpi-total-profit">¥0</div>
+            <div class="kpi-sub">対目標残: <span id="kpi-remaining">¥0</span></div>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">直近月利益 (Latest)</span>
+            <div class="kpi-value" id="kpi-month-profit">¥0</div>
+            <div class="kpi-sub" id="kpi-month-status">---</div>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">ポートフォリオ健全性</span>
+            <div class="kpi-value" id="kpi-health" style="font-size:1.4rem">分析中...</div>
+            <div class="kpi-sub">事業依存度チェック</div>
+        </div>
+    </div>
+
+    <div class="flex-row">
+        <!-- 左カラム：チャート -->
+        <div style="flex: 2;">
+            <div class="card">
+                <h3 style="margin-top:0; border-bottom:1px solid #eee; padding-bottom:10px;">📊 利益推移 (予実管理)</h3>
+                <div style="height: 300px;">
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+            <div class="card">
+                <h3 style="margin-top:0; border-bottom:1px solid #eee; padding-bottom:10px;">🍰 収益ポートフォリオ (累計)</h3>
+                <div style="height: 250px; display:flex; justify-content:center;">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右カラム：入力テーブル & KPT -->
+        <div style="flex: 3; display:flex; flex-direction:column;">
+            <div class="card" style="flex-grow:1;">
+                <h3 style="margin-top:0; border-bottom:1px solid #eee; padding-bottom:10px;">📝 月次実績入力 (単位: 万円)</h3>
+                <div class="data-table-wrapper">
+                    <table id="input-table">
+                        <thead>
+                            <tr>
+                                <th>月</th>
+                                <th id="th-biz1">事業1</th>
+                                <th id="th-biz2">事業2</th>
+                                <th id="th-biz3">事業3</th>
+                                <th id="th-biz4">事業4</th>
+                                <th>合計</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- JSで生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0; border-bottom:1px solid #eee; padding-bottom:10px;">🔄 月次振り返り (KPT)</h3>
+                <p style="font-size:0.8rem; color:#666; margin-bottom:15px;">
+                    直近の月について記入してください。言語化することで再現性が高まります。
+                </p>
+                <div class="kpt-grid">
+                    <div class="kpt-box">
+                        <h3 class="k-header">KEEP (継続・成果)</h3>
+                        <textarea id="kpt-keep" placeholder="うまくいったこと、続けること"></textarea>
+                    </div>
+                    <div class="kpt-box">
+                        <h3 class="p-header">PROBLEM (課題)</h3>
+                        <textarea id="kpt-problem" placeholder="うまくいかなかったこと、課題点"></textarea>
+                    </div>
+                    <div class="kpt-box">
+                        <h3 class="t-header">TRY (次月挑戦)</h3>
+                        <textarea id="kpt-try" placeholder="具体的に変える行動、新しい試み"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 初期データ構造
+    const months = Array.from({length: 12}, (_, i) => `${i + 1}月`);
+    let monthlyData = Array.from({length: 12}, () => [0, 0, 0, 0]);
+    let mainChart, pieChart;
+
+    // 初期化処理
+    window.onload = function() {
+        loadData();
+        renderTable();
+        setupListeners();
+        updateDashboard();
+    };
+
+    function setupListeners() {
+        // 設定変更時のリスナー
+        ['biz1-name', 'biz2-name', 'biz3-name', 'biz4-name'].forEach((id, index) => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                document.getElementById(`th-biz${index+1}`).innerText = e.target.value;
+                updateDashboard();
+            });
+        });
+        
+        document.getElementById('target-profit').addEventListener('input', updateDashboard);
+    }
+
+    function renderTable() {
+        const tbody = document.querySelector('#input-table tbody');
+        tbody.innerHTML = '';
+
+        months.forEach((month, idx) => {
+            const row = document.createElement('tr');
+            let html = `<td>${month}</td>`;
+            
+            // 4つの事業入力欄
+            for(let i=0; i<4; i++) {
+                html += `<td><input type="number" class="month-input" data-month="${idx}" data-biz="${i}" value="${monthlyData[idx][i]}" onchange="onInputChange(this)"></td>`;
+            }
+            
+            // 合計表示用（初期値）
+            const rowTotal = monthlyData[idx].reduce((a, b) => a + b, 0);
+            html += `<td class="row-total" id="total-${idx}">${rowTotal}</td>`;
+            
+            row.innerHTML = html;
+            tbody.appendChild(row);
+        });
+
+        // ヘッダー名の同期
+        for(let i=1; i<=4; i++) {
+            document.getElementById(`th-biz${i}`).innerText = document.getElementById(`biz${i}-name`).value;
+        }
+    }
+
+    function onInputChange(input) {
+        const m = input.dataset.month;
+        const b = input.dataset.biz;
+        const val = parseFloat(input.value) || 0;
+        
+        monthlyData[m][b] = val;
+        
+        // 行合計の更新
+        const rowTotal = monthlyData[m].reduce((a, b) => a + b, 0);
+        document.getElementById(`total-${m}`).innerText = rowTotal;
+
+        updateDashboard();
+    }
+
+    function updateDashboard() {
+        const targetYearly = parseFloat(document.getElementById('target-profit').value) || 0;
+        const bizNames = [
+            document.getElementById('biz1-name').value,
+            document.getElementById('biz2-name').value,
+            document.getElementById('biz3-name').value,
+            document.getElementById('biz4-name').value
+        ];
+
+        // 集計
+        let yearlyTotal = 0;
+        let bizTotals = [0, 0, 0, 0];
+        let monthlyTotals = [];
+        let accumulatedTotals = [];
+        let currentMonthIndex = new Date().getMonth(); // 0=1月
+        // シミュレーション用なので、入力がある最後の月を「現在」とするロジックに変更
+        let lastInputMonth = -1;
+
+        monthlyData.forEach((row, idx) => {
+            const rowSum = row.reduce((a, b) => a + b, 0);
+            monthlyTotals.push(rowSum);
+            yearlyTotal += rowSum;
+            accumulatedTotals.push(yearlyTotal);
+            
+            if (rowSum > 0) lastInputMonth = idx;
+
+            row.forEach((val, bizIdx) => {
+                bizTotals[bizIdx] += val;
+            });
+        });
+
+        // KPI更新
+        const progress = targetYearly > 0 ? (yearlyTotal / targetYearly * 100).toFixed(1) : 0;
+        document.getElementById('kpi-progress').innerText = `${progress}%`;
+        document.getElementById('kpi-total-profit').innerText = `¥${yearlyTotal.toLocaleString()}万`;
+        document.getElementById('kpi-remaining').innerText = `¥${(targetYearly - yearlyTotal).toLocaleString()}万`;
+
+        // 時期に応じた進捗判定
+        const today = new Date();
+        const monthNum = today.getMonth() + 1; // 1-12
+        const expectedProgress = (monthNum / 12 * 100).toFixed(1);
+        document.getElementById('kpi-expected').innerText = `${expectedProgress}%`;
+        
+        const progElem = document.getElementById('kpi-progress');
+        if (parseFloat(progress) >= parseFloat(expectedProgress)) {
+            progElem.className = 'kpi-value status-ok';
+        } else {
+            progElem.className = 'kpi-value status-warn';
+        }
+
+        // 直近月データ
+        const showMonthIdx = lastInputMonth >= 0 ? lastInputMonth : 0;
+        const lastMonthProfit = monthlyTotals[showMonthIdx];
+        document.getElementById('kpi-month-profit').innerText = `¥${lastMonthProfit.toLocaleString()}万`;
+        
+        const targetMonthly = targetYearly / 12;
+        const monthDiff = lastMonthProfit - targetMonthly;
+        const monthStatus = document.getElementById('kpi-month-status');
+        if (monthDiff >= 0) {
+            monthStatus.innerHTML = `<span class="status-ok">▲ 目標比 +${monthDiff.toFixed(1)}万</span>`;
+        } else {
+            monthStatus.innerHTML = `<span class="status-ng">▼ 目標比 ${monthDiff.toFixed(1)}万</span>`;
+        }
+
+        // ポートフォリオ健全性
+        const sortedBiz = [...bizTotals].sort((a, b) => b - a);
+        const topShare = yearlyTotal > 0 ? (sortedBiz[0] / yearlyTotal * 100) : 0;
+        const healthElem = document.getElementById('kpi-health');
+        
+        if (yearlyTotal === 0) {
+            healthElem.innerText = "データなし";
+            healthElem.style.color = "#ccc";
+        } else if (topShare > 70) {
+            healthElem.innerText = "要警戒";
+            healthElem.style.color = "var(--negative)";
+            healthElem.nextElementSibling.innerText = "1事業への依存度が高すぎます";
+        } else if (topShare > 50) {
+            healthElem.innerText = "注意";
+            healthElem.style.color = "var(--warning)";
+            healthElem.nextElementSibling.innerText = "過半数が1事業に依存しています";
+        } else {
+            healthElem.innerText = "良好";
+            healthElem.style.color = "var(--positive)";
+            healthElem.nextElementSibling.innerText = "バランス良く分散されています";
+        }
+
+        // チャート更新
+        updateCharts(bizNames, monthlyTotals, accumulatedTotals, targetMonthly, bizTotals);
+    }
+
+    function updateCharts(labels, monthlyTotals, accumulatedTotals, targetMonthly, bizTotals) {
+        // メインチャート（線と棒の複合）
+        const ctxMain = document.getElementById('mainChart').getContext('2d');
+        if (mainChart) mainChart.destroy();
+
+        // 目標ラインデータ作成
+        const targetLine = months.map((_, i) => targetMonthly * (i + 1));
+
+        mainChart = new Chart(ctxMain, {
+            type: 'bar',
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        label: '月次利益',
+                        data: monthlyTotals,
+                        backgroundColor: 'rgba(44, 62, 80, 0.7)',
+                        order: 2
+                    },
+                    {
+                        label: '累計利益',
+                        data: accumulatedTotals,
+                        type: 'line',
+                        borderColor: '#c0392b',
+                        borderWidth: 2,
+                        yAxisID: 'y1',
+                        order: 1
+                    },
+                    {
+                        label: '目標ライン(累計)',
+                        data: targetLine,
+                        type: 'line',
+                        borderColor: '#95a5a6',
+                        borderDash: [5, 5],
+                        borderWidth: 1,
+                        yAxisID: 'y1',
+                        pointRadius: 0,
+                        order: 3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        position: 'left',
+                        title: { display: true, text: '月次 (万円)' }
+                    },
+                    y1: {
+                        beginAtZero: true,
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        title: { display: true, text: '累計 (万円)' }
+                    }
+                }
+            }
+        });
+
+        // パイチャート
+        const ctxPie = document.getElementById('pieChart').getContext('2d');
+        if (pieChart) pieChart.destroy();
+
+        pieChart = new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: bizTotals,
+                    backgroundColor: ['#c0392b', '#2c3e50', '#7f8c8d', '#bdc3c7']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' }
+                }
+            }
+        });
+    }
+
+    // ローカルストレージ保存・読込
+    function saveData() {
+        const data = {
+            target: document.getElementById('target-profit').value,
+            bizNames: [
+                document.getElementById('biz1-name').value,
+                document.getElementById('biz2-name').value,
+                document.getElementById('biz3-name').value,
+                document.getElementById('biz4-name').value
+            ],
+            monthlyData: monthlyData,
+            kpt: {
+                k: document.getElementById('kpt-keep').value,
+                p: document.getElementById('kpt-problem').value,
+                t: document.getElementById('kpt-try').value
+            }
+        };
+        localStorage.setItem('biz_monitor_2026', JSON.stringify(data));
+        alert('データを保存しました');
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem('biz_monitor_2026');
+        if (saved) {
+            const data = JSON.parse(saved);
+            document.getElementById('target-profit').value = data.target || 300;
+            if (data.bizNames) {
+                document.getElementById('biz1-name').value = data.bizNames[0];
+                document.getElementById('biz2-name').value = data.bizNames[1];
+                document.getElementById('biz3-name').value = data.bizNames[2];
+                document.getElementById('biz4-name').value = data.bizNames[3];
+            }
+            if (data.monthlyData) monthlyData = data.monthlyData;
+            if (data.kpt) {
+                document.getElementById('kpt-keep').value = data.kpt.k || '';
+                document.getElementById('kpt-problem').value = data.kpt.p || '';
+                document.getElementById('kpt-try').value = data.kpt.t || '';
+            }
+        }
+    }
+
+    function clearData() {
+        if(confirm("保存データを全て削除しますか？")) {
+            localStorage.removeItem('biz_monitor_2026');
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>
